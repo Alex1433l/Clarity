@@ -23,6 +23,8 @@ export function useNavigationLayout() {
 
   useEffect(() => {
     if (!user) {
+      setLayout(DEFAULT_LAYOUT);
+      setError(null);
       setLoadedUserId(null);
       return;
     }
@@ -32,7 +34,8 @@ export function useNavigationLayout() {
     supabase.from('profiles').select('navigation_layout').eq('user_id', user.id).maybeSingle().then(async ({ data, error: fetchError }) => {
       if (!active) return;
       if (fetchError) {
-        setError('Não foi possível carregar a ordem do menu.');
+        setLoadedUserId(null);
+        setError('Não foi possível carregar as preferências do menu.');
         return;
       }
 
@@ -50,7 +53,8 @@ export function useNavigationLayout() {
       }, { onConflict: 'user_id' });
       if (!active) return;
       if (createError) {
-        setError('Não foi possível salvar a ordem do menu.');
+        setLoadedUserId(null);
+        setError('Não foi possível salvar as preferências do menu.');
         return;
       }
       setLoadedUserId(user.id);
@@ -64,7 +68,7 @@ export function useNavigationLayout() {
     let active = true;
     supabase.from('profiles').update({ navigation_layout: layout, updated_at: new Date().toISOString() }).eq('user_id', user.id).then(({ error: saveError }) => {
       if (!active || !saveError) return;
-      setError('Não foi possível salvar a ordem do menu.');
+      setError('Não foi possível salvar as preferências do menu.');
     });
     return () => { active = false; };
   }, [layout, loadedUserId, user]);

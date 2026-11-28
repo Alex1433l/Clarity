@@ -37,6 +37,7 @@ export type TaskCategoryInput = {
 
 export interface LearningDocument {
   id: string;
+  user_id?: string | null;
   title: string;
   content: string | null;
   parent_id: string | null;

@@ -3,13 +3,14 @@ import {
   GraduationCap, Plus, FileText, ChevronRight, ChevronDown,
   Trash2, Loader2, AlertCircle, Bold, Italic, Underline,
   CaseUpper, Heading1, Heading2, Heading3, List, ListOrdered,
-  Palette, Save, Check, FilePlus, Folder,
+  Palette, Save, Check, FilePlus, Folder, FileUp,
 } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import { useLearningDocuments } from '@/hooks/useLearningDocuments';
 import { useLanguage } from '@/hooks/useLanguage';
 import type { LearningDocument } from '@/types';
 import { cn } from '@/utils';
+import { parseNotionExport } from '@/utils/notionImport';
 
 const APP_COLORS = [
   { name: 'white', value: 'rgb(255 255 255)' },
@@ -303,6 +304,9 @@ export default function LearningPage() {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [editingTitle, setEditingTitle] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const rootDocs = documents.filter((d) => d.parent_id === null);
@@ -381,6 +385,65 @@ export default function LearningPage() {
     await reorderDocument(id, parentId, siblings.length);
   };
 
+  const handleImport = async (file: File | undefined) => {
+    if (!file) return;
+    setImporting(true);
+    setImportMessage(null);
+    try {
+      const notes = await parseNotionExport(file);
+      if (notes.length === 0) throw new Error('empty');
+
+      const importedIds = new Map<string, string>();
+      const sortedNotes = [...notes].sort((a, b) => a.path.length - b.path.length || a.path.join('/').localeCompare(b.path.join('/')));
+      let lastImportedId: string | null = null;
+      let importedCount = 0;
+
+      for (const note of sortedNotes) {
+        const path = note.path.length > 0 ? note.path : [note.title];
+        const fileKey = path.join('/');
+        if (importedIds.has(fileKey)) continue;
+
+        let parentId: string | null = null;
+        for (let index = 0; index < path.length - 1; index += 1) {
+          const parentKey = path.slice(0, index + 1).join('/');
+          const existingParentId = importedIds.get(parentKey);
+          if (existingParentId) {
+            parentId = existingParentId;
+            continue;
+          }
+
+          const parent = await createDocument({ title: path[index], parent_id: parentId, sort_order: 0 });
+          if (!parent) throw new Error('create');
+          importedIds.set(parentKey, parent.id);
+          parentId = parent.id;
+          setExpanded((current) => new Set(current).add(parent.id));
+        }
+
+        const imported = await createDocument({
+          title: note.title || path[path.length - 1],
+          content: note.content,
+          parent_id: parentId,
+          sort_order: 0,
+        });
+        if (!imported) throw new Error('create');
+        importedIds.set(fileKey, imported.id);
+        lastImportedId = imported.id;
+        importedCount += 1;
+      }
+
+      if (lastImportedId) {
+        setSelectedId(lastImportedId);
+        setEditingTitle(notes[notes.length - 1].title);
+      }
+      setImportMessage(`${importedCount} ${importedCount === 1 ? 'anotação importada' : 'anotações importadas'}.`);
+    } catch {
+      setImportMessage('Não foi possível importar este ficheiro. Use um export ZIP, HTML, Markdown ou TXT do Notion.');
+    } finally {
+      setImporting(false);
+      if (importInputRef.current) importInputRef.current.value = '';
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
@@ -396,11 +459,35 @@ export default function LearningPage() {
         subtitle={t('learningSubtitle')}
         icon={GraduationCap}
         action={
-          <button onClick={handleCreateRoot} className="btn-primary text-xs sm:text-sm">
-            <Plus className="w-4 h-4" /> {t('newDoc')}
-          </button>
+          <div className="flex items-center gap-2">
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".zip,.html,.htm,.md,.markdown,.txt"
+              className="sr-only"
+              onChange={(event) => { void handleImport(event.target.files?.[0]); }}
+            />
+            <button
+              onClick={() => importInputRef.current?.click()}
+              disabled={importing}
+              className="btn-outline text-xs sm:text-sm disabled:opacity-50"
+            >
+              {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4" />}
+              <span className="hidden sm:inline">{importing ? 'A importar...' : 'Importar Notion'}</span>
+            </button>
+            <button onClick={handleCreateRoot} className="btn-primary text-xs sm:text-sm">
+              <Plus className="w-4 h-4" /> {t('newDoc')}
+            </button>
+          </div>
         }
       />
+
+      {importMessage && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-700">
+          <span>{importMessage}</span>
+          <button type="button" onClick={() => setImportMessage(null)} className="text-xs font-medium hover:underline">Fechar</button>
+        </div>
+      )}
 
       {error && (
         <div className="flex items-center gap-2 px-4 py-3 mb-4 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm">

@@ -8,11 +8,12 @@ import TaskDueNotifications from '@/components/TaskDueNotifications';
 import GuidedTour from '@/components/GuidedTour';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
+import { useSidebarCollapsed } from '@/hooks/useSidebarCollapsed';
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  const { collapsed: sidebarCollapsed, setCollapsed: setSidebarCollapsed } = useSidebarCollapsed();
   const { user } = useAuth();
   const { profile, loading: profileLoading, error: profileError, completeOnboarding } = useProfile();
 
