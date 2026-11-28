@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, Moon, Sun, Globe, Palette, PanelLeftOpen } from 'lucide-react';
+import { Menu, Globe, Palette, PanelLeftOpen } from 'lucide-react';
 import { useTheme, type ColorScheme } from '@/hooks/useTheme';
 import { useLanguage, type Language } from '@/hooks/useLanguage';
 import MusicPlayer from '@/layouts/MusicPlayer';
@@ -11,7 +11,7 @@ interface TopbarProps {
 }
 
 export default function Topbar({ onMenuClick, sidebarCollapsed }: TopbarProps) {
-  const { theme, toggleTheme, colorScheme, setColorScheme } = useTheme();
+  const { colorScheme, setColorScheme } = useTheme();
   const { lang, setLang, t } = useLanguage();
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showColorMenu, setShowColorMenu] = useState(false);
@@ -116,10 +116,6 @@ export default function Topbar({ onMenuClick, sidebarCollapsed }: TopbarProps) {
             </>
           )}
         </div>
-
-        <button onClick={toggleTheme} className="p-2.5 rounded-xl text-sand-600 dark:text-sand-300 hover:bg-sand-100 dark:hover:bg-sand-800 transition-colors" aria-label="Toggle theme">
-          {theme === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
-        </button>
       </div>
     </header>
   );
